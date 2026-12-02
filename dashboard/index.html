@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>لوحة التحكم</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:Tahoma,Arial,sans-serif;background:#f3f5f9;color:#1b2333}
+.app{display:grid;grid-template-columns:230px 1fr;min-height:100vh}
+@media(max-width:760px){.app{grid-template-columns:1fr}}
+aside{background:#17203a;color:#fff;padding:14px;display:flex;flex-direction:column;gap:6px}
+aside h2{margin:0 0 8px;font-size:18px}
+aside button.nav{background:transparent;color:#cfd8f0;text-align:right;border:0;padding:9px 10px;border-radius:8px;font:inherit;cursor:pointer}
+aside button.nav.on{background:#f5b301;color:#111}
+main{padding:16px;overflow:auto}
+button,.btn{background:#f5b301;border:0;border-radius:8px;padding:8px 12px;font:inherit;cursor:pointer;color:#111;display:inline-block}
+button.g{background:#e4e8f0}button.d{background:#ffd9d9;color:#a00}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+input,select,textarea{padding:8px;border:1px solid #cfd6e4;border-radius:8px;font:inherit;width:100%}
+.bar input[type=search]{max-width:260px}
+table{width:100%;background:#fff;border-radius:12px;border-collapse:collapse;overflow:hidden}
+th,td{padding:8px;text-align:right;border-bottom:1px solid #eef0f5;font-size:14px;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+th{cursor:pointer;background:#fafbfd}td img{width:40px;height:40px;object-fit:cover;border-radius:6px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;margin-bottom:14px}
+.card{background:#fff;border-radius:12px;padding:14px}.card b{font-size:26px;display:block}
+.card .row{font-size:13px;color:#556;margin-top:4px}
+.chart div{display:flex;align-items:center;gap:6px;font-size:13px;margin:3px 0}.chart i{display:block;height:10px;background:#f5b301;border-radius:5px}
+.modal{position:fixed;inset:0;background:#0007;display:flex;align-items:center;justify-content:center;padding:10px}
+.box{background:#fff;border-radius:14px;padding:16px;width:100%;max-width:520px;max-height:92vh;overflow:auto;display:flex;flex-direction:column;gap:8px}
+.box label{display:flex;flex-direction:column;gap:3px;font-size:13px}.box label.c{flex-direction:row;align-items:center;gap:6px}.box label.c input{width:auto}
+.fr{display:grid;grid-template-columns:1.4fr 1fr 1.4fr auto;gap:4px;align-items:center}
+.prev{max-width:100%;max-height:160px;border-radius:8px}.toast{position:fixed;bottom:14px;left:14px;background:#17203a;color:#fff;padding:8px 14px;border-radius:8px}
+.empty{background:#fff;border-radius:12px;padding:30px;text-align:center;color:#667}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+const TYPES={text:'نص',long:'نص طويل',number:'رقم',money:'مبلغ',select:'اختيار',check:'نعم/لا',date:'تاريخ',url:'رابط',image:'صورة'};
+const TEMPLATES={
+ blank:{name:'مجموعة فاضية',fields:[{n:'الاسم',t:'text'}]},
+ products:{name:'منتجات المتجر',fields:[{n:'الاسم',t:'text'},{n:'القسم',t:'select',o:'كاميرات مراقبة,لابتوبات,كمبيوترات,ملحقات وشبكات,صيانة وخدمات'},{n:'الماركة',t:'text'},{n:'السعر',t:'money'},{n:'السعر قبل الخصم',t:'money'},{n:'متوفر',t:'check'},{n:'الوصف',t:'long'},{n:'الصورة',t:'image'}]},
+ clients:{name:'عملاء',fields:[{n:'الاسم',t:'text'},{n:'التليفون',t:'text'},{n:'العنوان',t:'text'},{n:'الحالة',t:'select',o:'جديد,معاينة,تم التركيب,متابعة'},{n:'ملاحظات',t:'long'}]},
+ tasks:{name:'مهام',fields:[{n:'المهمة',t:'text'},{n:'الحالة',t:'select',o:'جديدة,شغالة,خلصت'},{n:'الموعد',t:'date'},{n:'تمت',t:'check'},{n:'تفاصيل',t:'long'}]},
+ expenses:{name:'مصروفات',fields:[{n:'البند',t:'text'},{n:'المبلغ',t:'money'},{n:'النوع',t:'select',o:'شغل,بيت,أخرى'},{n:'التاريخ',t:'date'}]}
+};
+let S=JSON.parse(localStorage.getItem('dash')||'null')||{cols:[],cur:'home',seq:1};
+let ui={q:'',sort:null,dir:1,modal:null,toast:''};
+const save=()=>localStorage.setItem('dash',JSON.stringify(S));
+const uid=()=>S.seq++;
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const col=()=>S.cols.find(c=>c.id===S.cur);
+function say(m){ui.toast=m;render();setTimeout(()=>{ui.toast='';render()},1800)}
+function newCol(k){const t=TEMPLATES[k];const name=prompt('اسم المجموعة',t.name);if(!name)return;
+ const c={id:uid(),name,fields:t.fields.map(f=>({id:uid(),name:f.n,type:f.t,opts:f.o||''})),rows:[]};S.cols.push(c);S.cur=c.id;save();render()}
+function delCol(){const c=col();if(c&&confirm('تمسح المجموعة "'+c.name+'" بكل بياناتها؟')){S.cols=S.cols.filter(x=>x!==c);S.cur='home';save();render()}}
+function cell(f,v){if(v===undefined||v===''||v===null)return '';
+ if(f.type==='check')return v?'✓':'✗';if(f.type==='image')return '<img src="'+v+'">';
+ if(f.type==='money')return Number(v).toLocaleString('en');if(f.type==='url')return '<a href="'+esc(v)+'" target="_blank">فتح</a>';return esc(v)}
+function fmtNum(n){return (Math.round(n*100)/100).toLocaleString('en')}
+function home(){
+ if(!S.cols.length)return '<div class="empty"><h3>ابدأ بمجموعة بيانات</h3><p>اختار قالب جاهز أو ابدأ فاضي وحدد الحقول بنفسك.</p>'+tplBtns()+'</div>';
+ return '<h2>نظرة عامة</h2><div class="cards">'+S.cols.map(c=>{
+  let h='<div class="card" style="cursor:pointer" onclick="S.cur='+c.id+';render()"><span>'+esc(c.name)+'</span><b>'+c.rows.length+'</b>';
+  c.fields.filter(f=>f.type==='number'||f.type==='money').slice(0,2).forEach(f=>{const v=c.rows.map(r=>+r[f.id]).filter(x=>!isNaN(x)&&x!==0);if(v.length)h+='<div class="row">'+esc(f.name)+': مجموع '+fmtNum(v.reduce((a,b)=>a+b,0))+' | متوسط '+fmtNum(v.reduce((a,b)=>a+b,0)/v.length)+'</div>'});
+  c.fields.filter(f=>f.type==='check').slice(0,1).forEach(f=>{h+='<div class="row">'+esc(f.name)+': '+c.rows.filter(r=>r[f.id]).length+' من '+c.rows.length+'</div>'});
+  return h+'</div>'}).join('')+'</div>'+S.cols.map(c=>{const f=c.fields.find(f=>f.type==='select');if(!f||!c.rows.length)return '';
+  const cnt={};c.rows.forEach(r=>{const k=r[f.id]||'(فاضي)';cnt[k]=(cnt[k]||0)+1});const mx=Math.max(...Object.values(cnt));
+  return '<div class="card" style="margin-bottom:10px"><b style="font-size:15px">'+esc(c.name)+' حسب '+esc(f.name)+'</b><div class="chart">'+Object.entries(cnt).map(([k,v])=>'<div><span style="width:120px">'+esc(k)+'</span><i style="width:'+(v/mx*60)+'%"></i> '+v+'</div>').join('')+'</div></div>'}).join('')+
+  '<div class="bar" style="margin-top:10px">'+tplBtns()+'</div>'}
+function tplBtns(){return Object.entries(TEMPLATES).map(([k,t])=>'<button class="g" onclick="newCol(\''+k+'\')">+ '+esc(t.name)+'</button>').join(' ')}
+function table(){const c=col();let rows=c.rows.filter(r=>!ui.q||c.fields.some(f=>String(r[f.id]??'').includes(ui.q)));
+ if(ui.sort){rows=[...rows].sort((a,b)=>{const x=a[ui.sort]??'',y=b[ui.sort]??'';return (typeof x==='number'&&typeof y==='number'?x-y:String(x).localeCompare(String(y),'ar'))*ui.dir})}
+ return '<div class="bar"><h2 style="margin:0">'+esc(c.name)+' ('+c.rows.length+')</h2><button onclick="editRow()">+ جديد</button><input type="search" placeholder="بحث..." value="'+esc(ui.q)+'" oninput="ui.q=this.value;render(true)">'+
+ '<button class="g" onclick="editCol()">تعديل الحقول</button><button class="g" onclick="csvOut()">CSV</button><label class="btn g" style="background:#e4e8f0">استيراد CSV<input type="file" accept=".csv" hidden onchange="csvIn(event)"></label><button class="d" onclick="delCol()">حذف المجموعة</button></div>'+
+ (rows.length?'<div style="overflow:auto"><table><thead><tr>'+c.fields.map(f=>'<th onclick="sortBy('+f.id+')">'+esc(f.name)+(ui.sort===f.id?(ui.dir>0?' ▲':' ▼'):'')+'</th>').join('')+'<th></th></tr></thead><tbody>'+
+ rows.map(r=>'<tr>'+c.fields.map(f=>'<td>'+cell(f,r[f.id])+'</td>').join('')+'<td style="white-space:nowrap"><button onclick="editRow('+r._id+')">تعديل</button> <button class="g" onclick="dupRow('+r._id+')">نسخ</button> <button class="d" onclick="delRow('+r._id+')">حذف</button></td></tr>').join('')+'</tbody></table></div>':'<div class="empty">مفيش بيانات. اضغط "+ جديد".</div>')}
+function sortBy(id){ui.dir=ui.sort===id?-ui.dir:1;ui.sort=id;render()}
+function editRow(id){const c=col();const r=id?{...c.rows.find(x=>x._id===id)}:{_id:uid()};ui.modal={type:'row',r,isNew:!id};render()}
+function dupRow(id){const c=col();c.rows.push({...c.rows.find(x=>x._id===id),_id:uid()});save();render()}
+function delRow(id){if(!confirm('تحذف السجل ده؟'))return;const c=col();c.rows=c.rows.filter(x=>x._id!==id);save();render()}
+function rowModal(){const c=col(),r=ui.modal.r;return '<div class="modal"><div class="box"><h3>'+(ui.modal.isNew?'سجل جديد':'تعديل')+'</h3>'+c.fields.map(f=>{const v=r[f.id]??'',n='data-f="'+f.id+'"';
+ if(f.type==='long')return '<label>'+esc(f.name)+'<textarea rows="3" '+n+'>'+esc(v)+'</textarea></label>';
+ if(f.type==='check')return '<label class="c"><input type="checkbox" '+n+(v?' checked':'')+'> '+esc(f.name)+'</label>';
+ if(f.type==='select')return '<label>'+esc(f.name)+'<select '+n+'><option></option>'+f.opts.split(',').filter(Boolean).map(o=>'<option'+(o===v?' selected':'')+'>'+esc(o.trim())+'</option>').join('')+'</select></label>';
+ if(f.type==='image')return '<label>'+esc(f.name)+'<input type="file" accept="image/*" onchange="pickImg(event,'+f.id+')"></label>'+(v?'<img class="prev" src="'+v+'">':'');
+ const t={number:'number',money:'number',date:'date',url:'url'}[f.type]||'text';
+ return '<label>'+esc(f.name)+'<input type="'+t+'" step="any" '+n+' value="'+esc(v)+'"></label>'}).join('')+
+ '<div class="bar"><button onclick="saveRow()">حفظ</button><button class="g" onclick="ui.modal=null;render()">إلغاء</button></div></div></div>'}
+function readRow(){const r=ui.modal.r;document.querySelectorAll('.box [data-f]').forEach(e=>{const id=e.dataset.f,f=col().fields.find(x=>x.id==id);
+ r[id]=f.type==='check'?e.checked:(f.type==='number'||f.type==='money')?(e.value===''?'':+e.value):e.value})}
+function saveRow(){readRow();const c=col(),r=ui.modal.r;const i=c.rows.findIndex(x=>x._id===r._id);if(i<0)c.rows.push(r);else c.rows[i]=r;ui.modal=null;save();render();say('اتحفظ ✓')}
+function pickImg(ev,id){const f=ev.target.files[0];if(!f)return;readRow();const im=new Image();im.onload=()=>{const s=Math.min(1,800/Math.max(im.width,im.height)),cv=document.createElement('canvas');cv.width=im.width*s;cv.height=im.height*s;cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);ui.modal.r[id]=cv.toDataURL('image/jpeg',.75);render()};im.src=URL.createObjectURL(f)}
+function editCol(){const c=col();ui.modal={type:'col',name:c.name,fields:c.fields.map(f=>({...f}))};render()}
+function colModal(){const m=ui.modal;return '<div class="modal"><div class="box"><h3>حقول المجموعة</h3><label>اسم المجموعة<input id="cn" value="'+esc(m.name)+'"></label>'+
+ m.fields.map((f,i)=>'<div class="fr"><input value="'+esc(f.name)+'" onchange="ui.modal.fields['+i+'].name=this.value"><select onchange="ui.modal.fields['+i+'].type=this.value;render()">'+Object.entries(TYPES).map(([k,v])=>'<option value="'+k+'"'+(k===f.type?' selected':'')+'>'+v+'</option>').join('')+'</select>'+
+ (f.type==='select'?'<input placeholder="خيارات بينها فاصلة" value="'+esc(f.opts)+'" onchange="ui.modal.fields['+i+'].opts=this.value">':'<span></span>')+'<button class="d" onclick="ui.modal.fields.splice('+i+',1);render()">×</button></div>').join('')+
+ '<button class="g" onclick="ui.modal.fields.push({id:uid(),name:\'حقل جديد\',type:\'text\',opts:\'\'});render()">+ حقل</button><div class="bar"><button onclick="saveCol()">حفظ</button><button class="g" onclick="ui.modal=null;render()">إلغاء</button></div></div></div>'}
+function saveCol(){const c=col();c.name=document.getElementById('cn').value||c.name;c.fields=ui.modal.fields;ui.modal=null;save();render()}
+function csvOut(){const c=col();const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';const f=c.fields.filter(f=>f.type!=='image');
+ dl('\ufeff'+[f.map(x=>q(x.name)).join(','),...c.rows.map(r=>f.map(x=>q(r[x.id])).join(','))].join('\n'),c.name+'.csv','text/csv')}
+function csvIn(ev){const f=ev.target.files[0];if(!f)return;f.text().then(t=>{const rows=parse(t.replace(/^\ufeff/,''));const h=rows.shift()||[];const c=col();
+ rows.filter(r=>r.some(x=>x)).forEach(r=>{const o={_id:uid()};h.forEach((n,i)=>{const fl=c.fields.find(x=>x.name===n.trim());if(fl)o[fl.id]=(fl.type==='number'||fl.type==='money')?(r[i]===''?'':+r[i]):fl.type==='check'?/^(1|true|✓|نعم)$/i.test(r[i]):r[i]});c.rows.push(o)});save();render();say('اتستورد ✓')})}
+function parse(t){const out=[];let r=[],v='',q=false;for(let i=0;i<t.length;i++){const ch=t[i];if(q){if(ch=='"'&&t[i+1]=='"'){v+='"';i++}else if(ch=='"')q=false;else v+=ch}else if(ch=='"')q=true;else if(ch==','){r.push(v);v=''}else if(ch=='\n'||ch=='\r'){if(ch=='\r'&&t[i+1]=='\n')i++;r.push(v);out.push(r);r=[];v=''}else v+=ch}
+ if(v||r.length){r.push(v);out.push(r)}return out}
+function dl(txt,name,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type}));a.download=name;a.click()}
+function backup(){dl(JSON.stringify(S,null,1),'dashboard-backup.json','application/json')}
+function restore(ev){const f=ev.target.files[0];if(!f)return;f.text().then(t=>{try{const d=JSON.parse(t);if(!Array.isArray(d.cols))throw 0;S=d;save();render();say('اترجع ✓')}catch{say('الملف مش صالح')}})}
+function render(keepFocus){const root=document.getElementById('root');const foc=keepFocus&&document.activeElement&&document.activeElement.type==='search';
+ root.innerHTML='<div class="app"><aside><h2>لوحة التحكم</h2><button class="nav '+(S.cur==='home'?'on':'')+'" onclick="S.cur=\'home\';ui.q=\'\';render()">🏠 نظرة عامة</button>'+
+ S.cols.map(c=>'<button class="nav '+(S.cur===c.id?'on':'')+'" onclick="S.cur='+c.id+';ui.q=\'\';ui.sort=null;render()">'+esc(c.name)+' ('+c.rows.length+')</button>').join('')+
+ '<hr style="width:100%;opacity:.2"><button class="nav" onclick="newCol(\'blank\')">+ مجموعة جديدة</button><button class="nav" onclick="backup()">⬇ نسخة احتياطية</button><label class="nav" style="color:#cfd8f0;padding:9px 10px;cursor:pointer">⬆ استرجاع<input type="file" accept=".json" hidden onchange="restore(event)"></label></aside><main>'+
+ (S.cur==='home'||!col()?home():table())+'</main></div>'+(ui.modal?(ui.modal.type==='row'?rowModal():colModal()):'')+(ui.toast?'<div class="toast">'+esc(ui.toast)+'</div>':'');
+ if(foc){const e=root.querySelector('input[type=search]');e.focus();e.setSelectionRange(e.value.length,e.value.length)}}
+render();
+</script>
+</body>
+</html>

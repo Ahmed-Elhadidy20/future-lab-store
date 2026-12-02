@@ -7,7 +7,6 @@
 <style>
 *{box-sizing:border-box}body{margin:0;font-family:Tahoma,Arial,sans-serif;background:#f3f5f9;color:#1b2333}
 .app{display:grid;grid-template-columns:230px 1fr;min-height:100vh}
-@media(max-width:760px){.app{grid-template-columns:1fr}}
 aside{background:#17203a;color:#fff;padding:14px;display:flex;flex-direction:column;gap:6px}
 aside h2{margin:0 0 8px;font-size:18px}
 aside button.nav{background:transparent;color:#cfd8f0;text-align:right;border:0;padding:9px 10px;border-radius:8px;font:inherit;cursor:pointer}
@@ -31,6 +30,7 @@ th{cursor:pointer;background:#fafbfd}td img{width:40px;height:40px;object-fit:co
 .fr{display:grid;grid-template-columns:1.4fr 1fr 1.4fr auto;gap:4px;align-items:center}
 .prev{max-width:100%;max-height:160px;border-radius:8px}.toast{position:fixed;bottom:14px;left:14px;background:#17203a;color:#fff;padding:8px 14px;border-radius:8px}
 .empty{background:#fff;border-radius:12px;padding:30px;text-align:center;color:#667}
+@media(max-width:760px){.app{grid-template-columns:1fr;grid-template-rows:auto 1fr}aside{flex-direction:row;flex-wrap:wrap;gap:4px;padding:10px;align-items:flex-start;align-content:flex-start}aside h2{width:100%;margin:0}aside hr{display:none}aside button.nav,aside label.nav{padding:6px 10px;background:#232f52;border-radius:8px}aside button.nav.on{background:#f5b301}}
 </style>
 </head>
 <body>
@@ -73,8 +73,8 @@ function table(){const c=col();let rows=c.rows.filter(r=>!ui.q||c.fields.some(f=
  if(ui.sort){rows=[...rows].sort((a,b)=>{const x=a[ui.sort]??'',y=b[ui.sort]??'';return (typeof x==='number'&&typeof y==='number'?x-y:String(x).localeCompare(String(y),'ar'))*ui.dir})}
  return '<div class="bar"><h2 style="margin:0">'+esc(c.name)+' ('+c.rows.length+')</h2><button onclick="editRow()">+ جديد</button><input type="search" placeholder="بحث..." value="'+esc(ui.q)+'" oninput="ui.q=this.value;render(true)">'+
  '<button class="g" onclick="editCol()">تعديل الحقول</button><button class="g" onclick="csvOut()">CSV</button><label class="btn g" style="background:#e4e8f0">استيراد CSV<input type="file" accept=".csv" hidden onchange="csvIn(event)"></label><button class="d" onclick="delCol()">حذف المجموعة</button></div>'+
- (rows.length?'<div style="overflow:auto"><table><thead><tr>'+c.fields.map(f=>'<th onclick="sortBy('+f.id+')">'+esc(f.name)+(ui.sort===f.id?(ui.dir>0?' ▲':' ▼'):'')+'</th>').join('')+'<th></th></tr></thead><tbody>'+
- rows.map(r=>'<tr>'+c.fields.map(f=>'<td>'+cell(f,r[f.id])+'</td>').join('')+'<td style="white-space:nowrap"><button onclick="editRow('+r._id+')">تعديل</button> <button class="g" onclick="dupRow('+r._id+')">نسخ</button> <button class="d" onclick="delRow('+r._id+')">حذف</button></td></tr>').join('')+'</tbody></table></div>':'<div class="empty">مفيش بيانات. اضغط "+ جديد".</div>')}
+ (rows.length?'<div style="overflow:auto"><table><thead><tr><th></th>'+c.fields.map(f=>'<th onclick="sortBy('+f.id+')">'+esc(f.name)+(ui.sort===f.id?(ui.dir>0?' ▲':' ▼'):'')+'</th>').join('')+'</tr></thead><tbody>'+
+ rows.map(r=>'<tr><td style="white-space:nowrap"><button onclick="editRow('+r._id+')">تعديل</button> <button class="g" onclick="dupRow('+r._id+')">نسخ</button> <button class="d" onclick="delRow('+r._id+')">حذف</button></td>'+c.fields.map(f=>'<td>'+cell(f,r[f.id])+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>':'<div class="empty">مفيش بيانات. اضغط "+ جديد".</div>')}
 function sortBy(id){ui.dir=ui.sort===id?-ui.dir:1;ui.sort=id;render()}
 function editRow(id){const c=col();const r=id?{...c.rows.find(x=>x._id===id)}:{_id:uid()};ui.modal={type:'row',r,isNew:!id};render()}
 function dupRow(id){const c=col();c.rows.push({...c.rows.find(x=>x._id===id),_id:uid()});save();render()}

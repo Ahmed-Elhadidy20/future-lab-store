@@ -1,65 +1,89 @@
 @if (site.draft) {
-  <div class="draft">مسودة للمراجعة: المنتجات والأسعار أمثلة مؤقتة، هتضيف منتجاتك بعدين</div>
+  <div class="draft">مسودة للمراجعة: المنتجات والأسعار أمثلة مؤقتة</div>
 }
 <div class="top"><span>توصيل وتركيب في بلقاس والقرى التابعة لها</span><span>واتساب: {{ site.phoneLocal }}</span></div>
 <header>
   <div class="logo">فيوتشر <span>لاب</span></div>
   <form class="search" (submit)="$event.preventDefault(); search(q.value)">
-    <input #q placeholder="ابحث عن لابتوب، كاميرا، راوتر..." />
+    <input #q placeholder="ابحث عن كاميرا، جهاز تسجيل، راوتر..." />
     <button>بحث</button>
   </form>
   <button class="hbtn" (click)="cartOpen.set(true)">
     🛒 <span class="t">العربة</span>
-    <span class="cnt" [class.bump]="count()">{{ count() }}</span>
+    <span class="cnt">{{ count() }}</span>
   </button>
 </header>
 
 <nav class="cats">
-  <div class="cat" [class.on]="cat() === 'all'" (click)="setCat('all')">كل الأقسام</div>
-  @for (c of cats; track c.id) {
-    <div class="cat" [class.on]="cat() === c.id" (click)="setCat(c.id)">
-      {{ c.icon }} {{ c.name }}
-      <div class="mega">
-        @for (s of c.sub; track s) { <div (click)="setCat(c.id); $event.stopPropagation()">{{ s }}</div> }
-      </div>
-    </div>
+  <div class="cat" [class.on]="cat() === 'all'" (click)="setCat('all')">كل المنتجات</div>
+  @for (c of cats(); track c.id) {
+    <div class="cat" [class.on]="cat() === c.id" (click)="setCat(c.id)">{{ c.icon }} {{ c.name }}</div>
   }
 </nav>
 
 <section class="hero">
   <div class="slide">
-    <h1>كل إلكترونياتك في مكان واحد</h1>
-    <p>لابتوبات، كمبيوترات، كاميرات مراقبة، وصيانة معتمدة في بلقاس</p>
-    <button class="cta" (click)="setCat('cctv')">تسوق كاميرات المراقبة</button>
+    <h1>كاميرات مراقبة بأسعار واضحة وتركيب احترافي</h1>
+    <p>كاميرات، أجهزة تسجيل، ومستلزمات التركيب — وتوصيل وتركيب داخل بلقاس والقرى التابعة لها</p>
+    <button class="cta" (click)="setCat('cams')">شوف المنتجات والأسعار</button>
     <div class="big">📹</div>
   </div>
   <div class="side">
-    <div class="tile t1" appReveal><b>باقات كاميرات شاملة التركيب</b><span>بداية من 4,200 جنيه (سعر مقترح)</span></div>
-    <div class="tile t2" appReveal><b>صيانة لابتوب وكمبيوتر</b><span>فحص وتشخيص بسرعة</span></div>
+    <div class="tile t1" appReveal (click)="setCat('all')" style="cursor:pointer">
+      <b>باقات جاهزة من 4 لـ12 كاميرا</b><span>كاميرات + مسجل + باور + سلك + هارد — والإجمالي محسوب من أسعار البنود</span>
+    </div>
+    <div class="tile t2" appReveal>
+      <b>تركيب وصيانة</b><span>بنركب النظام ونظبط المشاهدة على موبايلك</span>
+    </div>
   </div>
 </section>
 
 <div class="trust">
-  <div appReveal><i>🚚</i><span><b>توصيل وتركيب</b>في بلقاس والقرى</span></div>
-  <div appReveal><i>🛡️</i><span><b>ضمان</b>على المنتجات والتركيب</span></div>
+  <div appReveal><i>🚚</i><span><b>توصيل وتركيب</b>داخل بلقاس والقرى</span></div>
+  <div appReveal><i>🛡️</i><span><b>ضمان</b>على الأجهزة والتركيب</span></div>
   <div appReveal><i>💬</i><span><b>طلب سهل</b>عبر واتساب</span></div>
-  <div appReveal><i>💵</i><span><b>دفع عند الاستلام</b>(مقترح)</span></div>
+  <div appReveal><i>💵</i><span><b>دفع عند الاستلام</b>كاش لما يوصلك</span></div>
 </div>
 
-<div class="sec">
-  <div class="deals" appReveal>
-    <h2>🔥 عروض اليوم</h2>
-    <div class="rail">
-      @for (p of deals; track p.id) { <ng-container *ngTemplateOutlet="card; context: { $implicit: p }" /> }
+@if (loading()) {
+  <div class="sec"><p>بيتحمّل…</p></div>
+}
+@if (loadError()) {
+  <div class="sec"><p class="err">{{ loadError() }}</p></div>
+}
+
+@if (bundles().length) {
+  <div class="sec">
+    <h2>الباقات الجاهزة</h2>
+    <p class="sub">كل باقة فيها الكاميرات + المسجل + الباور + السلك + التوصيلات + الهارد، والإجمالي محسوب من أسعار البنود.</p>
+    <div class="bundles">
+      @for (b of bundles(); track b.id) {
+        <div class="bundle" appReveal>
+          <h3>{{ b.name }}</h3>
+          <div class="chips">
+            @if (b.cam_type) { <span class="chip">{{ b.cam_type }}</span> }
+            @if (b.cam_count) { <span class="chip">{{ b.cam_count }} كاميرا</span> }
+          </div>
+          <div class="blines">
+            @for (l of b.lines; track l.slug) {
+              <div class="bline"><span>{{ l.name }} × {{ l.qty }}</span><b>{{ f(l.line) }} جنيه</b></div>
+            }
+          </div>
+          <div class="btotal"><span>الإجمالي</span><span>{{ f(b.total) }} جنيه</span></div>
+          <small class="imgnote">التركيب مش داخل في الإجمالي — بيبدأ من 200 جنيه للكاميرا.</small>
+          <button class="add" (click)="addBundle(b)">أضف الباقة للعربة</button>
+          <a class="wa" [href]="bundleAsk(b)" style="text-align:center">اسأل على واتساب</a>
+        </div>
+      }
     </div>
   </div>
-</div>
+}
 
 <div class="sec">
   <h2>تسوق حسب القسم</h2>
   <div class="cats-row">
-    @for (c of cats; track c.id) {
-      <div class="cc" appReveal (click)="setCat(c.id)"><img [src]="c.img" alt="" loading="lazy" /><span>{{ c.name }}</span></div>
+    @for (c of cats(); track c.id) {
+      <div class="cc" appReveal (click)="setCat(c.id)"><i>{{ c.icon }}</i><span>{{ c.name }}</span></div>
     }
   </div>
 </div>
@@ -69,14 +93,16 @@
     <aside class="filters">
       <h4>القسم</h4>
       <label><input type="radio" name="c" [checked]="cat() === 'all'" (change)="cat.set('all')" />الكل</label>
-      @for (c of cats; track c.id) {
+      @for (c of cats(); track c.id) {
         <label><input type="radio" name="c" [checked]="cat() === c.id" (change)="cat.set(c.id)" />{{ c.name }}</label>
       }
       <h4>أقصى سعر</h4>
       <input type="number" placeholder="جنيه" [value]="maxPrice() ?? ''" (change)="setMax($any($event.target).value)" />
-      <h4>الماركة</h4>
-      @for (b of brands; track b) {
-        <label><input type="checkbox" [checked]="brandSel().includes(b)" (change)="toggleBrand(b)" />{{ b }}</label>
+      @if (brands().length) {
+        <h4>الماركة</h4>
+        @for (b of brands(); track b) {
+          <label><input type="checkbox" [checked]="brandSel().includes(b)" (change)="toggleBrand(b)" />{{ b }}</label>
+        }
       }
       <h4>التوفر</h4>
       <label><input type="checkbox" [checked]="stockOnly()" (change)="stockOnly.set($any($event.target).checked)" />المتوفر فقط</label>
@@ -89,7 +115,7 @@
             <option value="">الأكثر صلة</option>
             <option value="pa">السعر: الأقل</option>
             <option value="pd">السعر: الأعلى</option>
-            <option value="r">التقييم</option>
+            <option value="na">الاسم</option>
           </select>
         </span>
       </div>
@@ -102,9 +128,9 @@
 </div>
 
 <div class="sec">
-  <h2>خدمات الصيانة</h2>
+  <h2>خدمات التركيب والصيانة</h2>
   <div class="svc">
-    <div appReveal><b>🛠️ صيانة لابتوب وكمبيوتر</b>فحص، فورمات، تغيير هارد ورام، تنظيف</div>
+    <div appReveal><b>🛠️ صيانة كمبيوتر ولابتوب</b>فحص، فورمات، تغيير هارد ورام، تنظيف</div>
     <div appReveal><b>📹 تركيب وصيانة كاميرات</b>نظام جديد أو إصلاح نظام قديم</div>
     <div appReveal><b>📍 معاينة في الموقع</b>نزور موقعك في بلقاس ونحدد المطلوب</div>
   </div>
@@ -117,18 +143,14 @@
 
 <ng-template #card let-p>
   <div class="card" appReveal>
-    @if (p.badge) { <span class="badge">{{ p.badge }}</span> }
-    @if (disc(p)) { <span class="badge dis">-{{ disc(p) }}%</span> }
+    @if (p.from) { <span class="badge dis">مستورد — مش جديد</span> }
     <div class="img" (click)="detail.set(p)">
       @if (p.img) { <img [src]="p.img" [alt]="p.name" loading="lazy" /> } @else { {{ icon(p.cat) }} }
     </div>
     <h4 (click)="detail.set(p)">{{ p.name }}</h4>
-    <div class="stars">
-      @if (p.reviews) { {{ stars(p) }} <small>({{ p.reviews }})</small> } @else { <small>جديد</small> }
-    </div>
+    @if (p.imgNote) { <div class="imgnote">{{ p.imgNote }}</div> }
     <div class="pr">
-      @if (p.price) { {{ f(p.price) }} <small>جنيه</small> } @else { <small>السعر عند الطلب</small> }
-      @if (disc(p)) { <span class="old">{{ f(p.old) }}</span> }
+      @if (p.price) { {{ f(p.price) }} <small>جنيه {{ p.unit }}</small> } @else { <small>السعر عند الطلب</small> }
     </div>
     @if (!p.stock) { <div class="oos">غير متوفر حالياً</div> }
     <button class="add" [disabled]="!p.stock" (click)="add(p)">أضف للعربة</button>
@@ -139,13 +161,20 @@
   <div class="ov" (click)="detail.set(null)">
     <div class="modal" (click)="$event.stopPropagation()">
       <button class="x" (click)="detail.set(null)">×</button>
-      <div class="img">@if (p.img) { <img [src]="p.img" [alt]="p.name" /> } @else { {{ icon(p.cat) }} }</div>
+      <div class="img">
+        @if (p.img) { <img [src]="p.img" [alt]="p.name" /> } @else { {{ icon(p.cat) }} }
+        @if (p.imgNote) { <div class="imgnote">{{ p.imgNote }}</div> }
+      </div>
       <div>
         <small>{{ p.brand }}</small>
         <h3>{{ p.name }}</h3>
-        <div class="pr">@if (p.price) { {{ f(p.price) }} <small>جنيه</small> } @else { <small>السعر عند الطلب</small> }</div>
+        <div class="pr">@if (p.price) { {{ f(p.price) }} <small>جنيه {{ p.unit }}</small> } @else { <small>السعر عند الطلب</small> }</div>
         <p>{{ p.desc }}</p>
+        @if (p.specs.length) {
+          <ul class="specs">@for (s of p.specs; track s) { <li>{{ s }}</li> }</ul>
+        }
         <p>{{ p.stock ? '✅ متوفر' : '❌ غير متوفر حالياً' }}</p>
+        @if (p.from) { <p class="fromtag">مستورد — مش جديد</p> }
         <button class="add" style="width:100%" [disabled]="!p.stock" (click)="add(p); detail.set(null)">أضف للعربة</button>
         <a class="wa" style="display:block;text-align:center" [href]="askLink(p)">اسأل على واتساب</a>
       </div>
@@ -159,18 +188,18 @@
       <button class="x" (click)="cartOpen.set(false)">×</button>
       <h3>عربة التسوق</h3>
       <div style="flex:1;overflow:auto">
-        @for (it of cartItems(); track it.p.id) {
+        @for (it of cartItems(); track it.p.slug) {
           <div class="ci">
             <div class="sm">@if (it.p.img) { <img [src]="it.p.img" alt="" /> } @else { {{ icon(it.p.cat) }} }</div>
-            <div style="flex:1">{{ it.p.name }}<br /><b>@if (it.p.price) { {{ f(it.p.price * it.n) }} جنيه } @else { السعر عند الطلب }</b></div>
+            <div style="flex:1">{{ it.p.name }}<br /><b>{{ f(it.p.price * it.n) }} جنيه</b></div>
             <div class="qty"><button (click)="chg(it.p, 1)">+</button> {{ it.n }} <button (click)="chg(it.p, -1)">−</button></div>
           </div>
         } @empty { <p>العربة فاضية</p> }
       </div>
-      <div><b>الإجمالي: {{ f(total()) }} جنيه</b>@if (hasUnpriced()) { <br /><small>+ منتجات سعرها عند الطلب</small> }</div>
+      <div><b>الإجمالي: {{ f(total()) }} جنيه</b><br /><small>الإجمالي مش شامل التركيب.</small></div>
       @if (cartItems().length) {
         <a class="wa" style="text-align:center" [href]="waLink()">إتمام الطلب على واتساب</a>
-        <small>الدفع عند الاستلام (مقترح)، والتأكيد بعد مراجعة التوفر.</small>
+        <small>الدفع عند الاستلام، والتأكيد بعد مراجعة التوفر.</small>
       }
     </div>
   </div>

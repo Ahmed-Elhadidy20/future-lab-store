@@ -1,59 +1,38 @@
-# Futurelab
+# فيوتشر لاب — متجر كاميرات المراقبة
 
-This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 22.3.0.
+متجر عربي (RTL) بكاميرات مراقبة ومستلزماتها، بباقات جاهزة، ولوحة تحكم على `/admin` بتعدّل المنتجات والأسعار من غير كود.
 
-## Development server
+- الواجهة: Angular 22 (standalone components + signals)
+- البيانات: Cloudflare D1 عن طريق Pages Functions في `functions/api/`
+- النشر: Cloudflare Pages
 
-To start a local development server, run:
-
-```bash
-ng serve
+## المكوّنات
+```
+src/                 تطبيق Angular (الواجهة)
+functions/api/       الـAPI: الكتالوج، الباقات، دخول اللوحة، إدارة المنتجات/الأقسام/الباقات
+public/              ملفات ثابتة تتنسخ مع البناء: الصور، ولوحة التحكم public/admin/
+tools/               مش بيتنشر: schema وseed للتشغيل المحلي
+wrangler.toml        إعداد Pages وربط D1
 ```
 
-Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
-
-## Code scaffolding
-
-Angular CLI includes powerful code scaffolding tools. To generate a new component, run:
-
+## تشغيل على جهازك
 ```bash
-ng generate component component-name
+npm install
+npx wrangler d1 execute futurelab_store --local --file=tools/schema.sql
+npx wrangler d1 execute futurelab_store --local --file=tools/seed.sql
+echo 'ADMIN_PASSWORD=test123' > .dev.vars
+npx ng build && npx wrangler pages dev dist/futurelab/browser --port 8788
 ```
+المتجر: http://localhost:8788 — اللوحة: http://localhost:8788/admin
 
-For a complete list of available schematics (such as `components`, `directives`, or `pipes`), run:
+`npm start` بيشغّل الواجهة بس على 4200 من غير API، فمش هتظهر منتجات.
 
+## تعديل المنتجات والأسعار
+من لوحة `/admin` (منتجات، أقسام، باقات). مفيش أسعار مكتوبة في الكود.
+
+## النشر
 ```bash
-ng generate --help
+npx ng build
+npx wrangler pages deploy dist/futurelab/browser --branch=v2
 ```
-
-## Building
-
-To build the project run:
-
-```bash
-ng build
-```
-
-This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
-
-## Running unit tests
-
-To execute unit tests with the [Vitest](https://vitest.dev/) test runner, use the following command:
-
-```bash
-ng test
-```
-
-## Running end-to-end tests
-
-For end-to-end (e2e) testing, run:
-
-```bash
-ng e2e
-```
-
-Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.
-
-## Additional Resources
-
-For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
+لازم توكن Cloudflare بصلاحية Pages Edit. **مهم:** مجلد `functions/` لازم يكون موجود وقت النشر، وإلا `/api/*` هيقف والموقع مش هيعرض منتجات.

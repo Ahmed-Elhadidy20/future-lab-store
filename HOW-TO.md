@@ -1,23 +1,27 @@
-# فيوتشر لاب: متجر Angular
+# فيوتشر لاب: دليل سريع
 
-## تشغيل على جهازك
-1. نزّل Node.js (النسخة LTS) من nodejs.org
-2. افتح الترمنال داخل الفولدر ده واكتب:
-   - `npm install`   (مرة واحدة)
-   - `npm start`     (يفتح المتجر على http://localhost:4200 ويتحدّث لوحده)
+## تشغيل المتجر على جهازك
+1. نزّل Node.js (نسخة LTS) من nodejs.org
+2. افتح الترمنال داخل الفولدر واكتب `npm install` (مرة واحدة)
+3. جهّز قاعدة البيانات المحلية:
+   ```
+   npx wrangler d1 execute futurelab_store --local --file=tools/schema.sql
+   npx wrangler d1 execute futurelab_store --local --file=tools/seed.sql
+   echo 'ADMIN_PASSWORD=test123' > .dev.vars
+   ```
+4. `npx ng build` وبعدها `npx wrangler pages dev dist/futurelab/browser --port 8788`
+5. افتح http://localhost:8788 — واللوحة http://localhost:8788/admin (يوزر `admin` والباسورد اللي حطيته في `.dev.vars`)
 
 ## تعديل المنتجات والأسعار
-- كل المنتجات في ملف واحد: `src/app/products.ts`
-- غيّر الاسم والسعر والوصف. `price: null` معناها "السعر عند الطلب"
-- الصور في `public/img/` وتكتب مسارها في `img: 'img/اسم-الصورة.jpg'`
-- رقم الواتساب والاسم في أول الملف (`SITE`). لما تخلص خلّي `draft: false` عشان الشريط الأصفر يختفي.
+- من لوحة التحكم `/admin` مباشرة: منتجات، أقسام، باقات، وصور.
+- مفيش أسعار في الكود. المنتجات بتيجي من قاعدة البيانات عن طريق `/api/catalog`.
+- الباقات بتتحسب لوحدها من أسعار البنود (كاميرات + مسجل + باور + سلك + هارد + توصيلات).
 
 ## الشكل
 - الألوان والتصميم: `src/styles.css`
-- الصفحة: `src/app/app.html` | المنطق: `src/app/app.ts` | الأنيميشن: داخل `styles.css` (keyframes) و `reveal.directive.ts`
+- الصفحة: `src/app/app.html` | المنطق: `src/app/app.ts` | الأنميشن: داخل `styles.css` و `reveal.directive.ts`
 
 ## النشر (Cloudflare Pages)
-- `npm run build` بيطلع الملفات في `dist/futurelab/browser`
-- اعمل zip للمحتوى ده وارفعه في Cloudflare Pages > Create deployment
-
-الصور من Pexels (ترخيص حر)، المصادر في `public/PHOTO-CREDITS.md`.
+- `npx ng build` بيطلع الملفات في `dist/futurelab/browser`
+- `npx wrangler pages deploy dist/futurelab/browser --branch=v2`
+- **لازم** يكون فيه `functions/` — من غيره الموقع مش هيعرض منتجات.

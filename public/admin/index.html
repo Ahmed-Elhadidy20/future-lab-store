@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="robots" content="noindex" />
+<title>لوحة تحكم فيوتشر لاب</title>
+<style>
+  :root { --ink:#0f172a; --muted:#64748b; --line:#e2e8f0; --brand:#0ea5e9; --bad:#dc2626; --bg:#f6f8fb; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:"Cairo","Segoe UI",Tahoma,sans-serif; background:var(--bg); color:var(--ink); }
+  header { background:#fff; border-bottom:1px solid var(--line); padding:14px 18px; display:flex; gap:12px; align-items:center; justify-content:space-between; position:sticky; top:0; z-index:5; }
+  header h1 { font-size:17px; margin:0; }
+  header .who { font-size:12px; color:var(--muted); }
+  main { padding:18px; max-width:1080px; margin:0 auto; }
+  .tabs { display:flex; gap:8px; margin-bottom:16px; }
+  .tabs button { border:1px solid var(--line); background:#fff; padding:8px 16px; border-radius:999px; cursor:pointer; font-family:inherit; font-size:14px; }
+  .tabs button.on { background:var(--ink); color:#fff; border-color:var(--ink); }
+  .card { background:#fff; border:1px solid var(--line); border-radius:14px; padding:16px; margin-bottom:16px; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+  input, select, textarea { font-family:inherit; font-size:14px; padding:9px 11px; border:1px solid var(--line); border-radius:9px; background:#fff; width:100%; }
+  label { display:block; font-size:12px; color:var(--muted); margin:10px 0 4px; }
+  button.primary { background:var(--brand); color:#fff; border:0; padding:10px 18px; border-radius:9px; cursor:pointer; font-family:inherit; font-size:14px; }
+  button.ghost { background:#fff; border:1px solid var(--line); padding:8px 14px; border-radius:9px; cursor:pointer; font-family:inherit; font-size:13px; }
+  button.danger { background:#fff; border:1px solid #fecaca; color:var(--bad); padding:6px 12px; border-radius:8px; cursor:pointer; font-family:inherit; font-size:13px; }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th, td { text-align:right; padding:9px 8px; border-bottom:1px solid var(--line); vertical-align:middle; }
+  th { font-size:12px; color:var(--muted); font-weight:600; }
+  .pill { display:inline-block; font-size:11px; padding:2px 8px; border-radius:999px; background:#eef2f7; color:var(--muted); }
+  .pill.hid { background:#fef2f2; color:var(--bad); }
+  .thumb { width:46px; height:46px; object-fit:cover; border-radius:8px; border:1px solid var(--line); background:#fff; }
+  .modal { position:fixed; inset:0; background:rgba(15,23,42,.45); display:none; align-items:flex-start; justify-content:center; padding:24px; overflow:auto; z-index:20; }
+  .modal.on { display:flex; }
+  .modal .box { background:#fff; border-radius:16px; padding:18px; width:100%; max-width:640px; }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  .hint { font-size:12px; color:var(--muted); margin-top:6px; line-height:1.6; }
+  .toast { position:fixed; bottom:18px; left:50%; transform:translateX(-50%); background:var(--ink); color:#fff; padding:10px 18px; border-radius:999px; font-size:13px; opacity:0; transition:.2s; z-index:30; }
+  .toast.on { opacity:1; }
+  .login { max-width:380px; margin:12vh auto; }
+  @media (max-width:700px){ .grid2 { grid-template-columns:1fr; } main { padding:12px; } table { font-size:13px; } .hide-sm { display:none; } }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div class="toast" id="toast"></div>
+<script>
+var token = localStorage.getItem('fl_admin_token') || '';
+var products = [];
+var cats = [];
+var bundles = [];
+var tab = 'products';
+
+function $(s) { return document.querySelector(s); }
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]; }); }
+function toast(m) { var t = $('#toast'); t.textContent = m; t.classList.add('on'); setTimeout(function () { t.classList.remove('on'); }, 1800); }
+function money(n) { return n === null || n === undefined || n === '' ? 'السعر عند الطلب' : Number(n).toLocaleString('en-US') + ' ج'; }
+
+function api(path, opts) {
+  opts = opts || {};
+  return fetch(path, Object.assign({}, opts, { headers: Object.assign({ 'content-type': 'application/json', authorization: 'Bearer ' + token }, opts.headers || {}) }))
+    .then(function (r) {
+      if (r.status === 401) { logout(); throw new Error('unauthorized'); }
+      return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(j.error || 'error'); return j; });
+    });
+}
+function logout() { token = ''; localStorage.removeItem('fl_admin_token'); render(); }
+
+function render() {
+  if (!token) { renderLogin(); return; }
+  $('#app').innerHTML =
+    '<header><div><h1>لوحة تحكم فيوتشر لاب</h1><div class="who">المتجر: futurelab-balqas.pages.dev</div></div>' +
+    '<div class="row"><a class="ghost" href="/" target="_blank" style="text-decoration:none;color:#0f172a">فتح المتجر</a><button class="ghost" id="out">خروج</button></div></header>' +
+    '<main><div class="tabs"><button data-tab="products" class="' + (tab === 'products' ? 'on' : '') + '">المنتجات (' + products.length + ')</button>' +
+    '<button data-tab="cats" class="' + (tab === 'cats' ? 'on' : '') + '">الأقسام (' + cats.length + ')</button>' +
+    '<button data-tab="bundles" class="' + (tab === 'bundles' ? 'on' : '') + '">الباقات (' + bundles.length + ')</button></div><div id="body"></div></main>' +
+    '<div class="modal" id="modal"><div class="box" id="mbox"></div></div>';
+  $('#out').onclick = logout;
+  Array.prototype.forEach.call(document.querySelectorAll('.tabs button'), function (b) { b.onclick = function () { tab = b.dataset.tab; render(); }; });
+  if (tab === 'products') renderProducts(); else if (tab === 'cats') renderCats(); else renderBundles();
+}
+
+function renderLogin() {
+  $('#app').innerHTML =
+    '<div class="login card"><h1 style="font-size:18px;margin:0 0 4px">لوحة تحكم فيوتشر لاب</h1>' +
+    '<p class="hint" style="margin:0 0 12px">ادخل ببيانات المدير.</p>' +
+    '<label>اسم المستخدم</label><input id="u" value="admin" autocomplete="username" />' +
+    '<label>الباسورد</label><input id="p" type="password" autocomplete="current-password" />' +
+    '<div style="margin-top:14px"><button class="primary" id="go" style="width:100%">دخول</button></div>' +
+    '<p class="hint" id="err" style="color:#dc2626"></p></div>';
+  $('#go').onclick = function () {
+    fetch('/api/admin/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username: $('#u').value.trim(), password: $('#p').value }) })
+      .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error === 'bad_credentials' ? 'البيانات غلط' : (j.error || 'خطأ')); return j; }); })
+      .then(function (j) { token = j.token; localStorage.setItem('fl_admin_token', token); load(); })
+      .catch(function (e) { $('#err').textContent = e.message; });
+  };
+  $('#p').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('#go').click(); });
+}
+
+function renderProducts() {
+  var rows = products.map(function (p) {
+    return '<tr><td>' + (p.img ? '<img class="thumb" src="' + esc(p.img) + '" alt="">' : '<div class="thumb"></div>') + '</td>' +
+      '<td><div style="font-weight:600">' + esc(p.name) + '</div><div class="hint">' + esc(p.slug) + ' · ' + esc(p.cat) + '</div></td>' +
+      '<td>' + money(p.price) + '</td>' +
+      '<td class="hide-sm"><span class="pill ' + (p.hidden ? 'hid' : '') + '">' + (p.hidden ? 'مخفي' : 'ظاهر') + '</span></td>' +
+      '<td><div class="row" style="justify-content:flex-end"><button class="ghost" data-edit="' + p.id + '">تعديل</button>' +
+      '<button class="ghost" data-hide="' + p.id + '">' + (p.hidden ? 'إظهار' : 'إخفاء') + '</button>' +
+      '<button class="danger" data-del="' + p.id + '">حذف</button></div></td></tr>';
+  }).join('');
+  $('#body').innerHTML = '<div class="card"><div class="row" style="justify-content:space-between"><strong>المنتجات</strong>' +
+    '<button class="primary" id="add">+ منتج جديد</button></div><div style="overflow:auto;margin-top:12px">' +
+    '<table><thead><tr><th></th><th>المنتج</th><th>السعر</th><th class="hide-sm">الحالة</th><th></th></tr></thead><tbody>' +
+    (rows || '<tr><td colspan="5" class="hint">مفيش منتجات</td></tr>') + '</tbody></table></div></div>';
+  $('#add').onclick = function () { openEditor(null); };
+  Array.prototype.forEach.call(document.querySelectorAll('[data-edit]'), function (b) {
+    b.onclick = function () { openEditor(products.filter(function (p) { return p.id == b.dataset.edit; })[0]); };
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('[data-hide]'), function (b) {
+    b.onclick = function () {
+      var p = products.filter(function (x) { return x.id == b.dataset.hide; })[0];
+      var body = Object.assign({}, p, { hidden: !p.hidden });
+      api('/api/admin/products', { method: 'PUT', body: JSON.stringify(body) }).then(function () { return load(); }).then(function () { toast(p.hidden ? 'المنتج ظهر تاني' : 'المنتج اتخفي'); });
+    };
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('[data-del]'), function (b) {
+    b.onclick = function () {
+      var p = products.filter(function (x) { return x.id == b.dataset.del; })[0];
+      if (!confirm('حذف "' + p.name + '" نهائي؟ الإخفاء أأمن لو مش متأكد.')) return;
+      api('/api/admin/products?id=' + p.id, { method: 'DELETE' }).then(function () { return load(); }).then(function () { toast('اتحذف'); });
+    };
+  });
+}
+
+function renderCats() {
+  var rows = cats.map(function (c) {
+    return '<tr><td style="font-size:20px">' + esc(c.icon || '📦') + '</td>' +
+      '<td><div style="font-weight:600">' + esc(c.name) + '</div><div class="hint">' + esc(c.id) + '</div></td>' +
+      '<td>' + c.sort + '</td><td><span class="pill ' + (c.hidden ? 'hid' : '') + '">' + (c.hidden ? 'مخفي' : 'ظاهر') + '</span></td>' +
+      '<td><div class="row" style="justify-content:flex-end"><button class="ghost" data-cedit="' + esc(c.id) + '">تعديل</button>' +
+      '<button class="ghost" data-chide="' + esc(c.id) + '">' + (c.hidden ? 'إظهار' : 'إخفاء') + '</button>' +
+      (c.locked ? '<span class="pill">مقفول</span>' : '<button class="danger" data-cdel="' + esc(c.id) + '">حذف</button>') +
+      '</div></td></tr>';
+  }).join('');
+  $('#body').innerHTML = '<div class="card"><div class="row" style="justify-content:space-between"><strong>الأقسام</strong>' +
+    '<button class="primary" id="cadd">+ قسم جديد</button></div>' +
+    '<p class="hint">الإخفاء بيشيل القسم من المتجر من غير ما يمسح منتجاته. القفل بيمنع حذف القسم.</p>' +
+    '<div style="overflow:auto"><table><thead><tr><th></th><th>القسم</th><th>الترتيب</th><th>الحالة</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div></div>';
+  $('#cadd').onclick = function () { openCat(null); };
+  Array.prototype.forEach.call(document.querySelectorAll('[data-cedit]'), function (b) {
+    b.onclick = function () { openCat(cats.filter(function (c) { return c.id === b.dataset.cedit; })[0]); };
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('[data-chide]'), function (b) {
+    b.onclick = function () {
+      var c = cats.filter(function (x) { return x.id === b.dataset.chide; })[0];
+      api('/api/admin/categories', { method: 'PUT', body: JSON.stringify(Object.assign({}, c, { hidden: !c.hidden })) })
+        .then(function () { return load(); }).then(function () { toast('تم'); });
+    };
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('[data-cdel]'), function (b) {
+    b.onclick = function () {
+      if (!confirm('حذف القسم؟')) return;
+      api('/api/admin/categories?id=' + b.dataset.cdel, { method: 'DELETE' }).then(function () { return load(); })
+        .then(function () { toast('اتحذف'); }).catch(function () { toast('مش مسموح'); });
+    };
+  });
+}
+
+function openCat(c) {
+  var m = $('#modal'), box = $('#mbox');
+  box.innerHTML = '<h3 style="margin:0 0 6px">' + (c ? 'تعديل قسم' : 'قسم جديد') + '</h3><div class="grid2">' +
+    '<div><label>الاسم</label><input id="cn" value="' + esc(c ? c.name : '') + '" /></div>' +
+    '<div><label>المعرّف (حروف إنجليزي)</label><input id="cid" value="' + esc(c ? c.id : '') + '" ' + (c ? 'disabled' : '') + ' placeholder="cams" /></div>' +
+    '<div><label>الأيقونة</label><input id="ci" value="' + esc(c ? c.icon : '📦') + '" /></div>' +
+    '<div><label>الترتيب</label><input id="cs" type="number" value="' + (c ? c.sort : cats.length) + '" /></div></div>' +
+    '<div class="row" style="margin-top:16px;justify-content:flex-end"><button class="ghost" id="cx">إلغاء</button><button class="primary" id="csave">حفظ</button></div>';
+  m.classList.add('on');
+  $('#cx').onclick = function () { m.classList.remove('on'); };
+  $('#csave').onclick = function () {
+    var body = { id: ($('#cid').value || '').trim(), name: $('#cn').value.trim(), icon: $('#ci').value.trim(), sort: Number($('#cs').value || 0) };
+    var req = c ? api('/api/admin/categories', { method: 'PUT', body: JSON.stringify(Object.assign({}, c, body)) })
+                : api('/api/admin/categories', { method: 'POST', body: JSON.stringify(body) });
+    req.then(function () { m.classList.remove('on'); return load(); }).then(function () { toast('تم الحفظ'); }).catch(function (e) { toast('خطأ: ' + e.message); });
+  };
+}
+
+function renderBundles() {
+  var rows = bundles.map(function (b) {
+    return '<tr><td><div style="font-weight:600">' + esc(b.name) + '</div><div class="hint">' + esc(b.slug) + ' · ' + esc(b.cam_type) + ' · ' + b.cam_count + ' كاميرا</div></td>' +
+      '<td><span class="pill ' + (b.hidden ? 'hid' : '') + '">' + (b.hidden ? 'مخفي' : 'ظاهر') + '</span></td>' +
+      '<td><div class="row" style="justify-content:flex-end"><button class="ghost" data-bedit="' + b.id + '">تعديل</button>' +
+      '<button class="ghost" data-bhide="' + b.id + '">' + (b.hidden ? 'إظهار' : 'إخفاء') + '</button>' +
+      '<button class="danger" data-bdel="' + b.id + '">حذف</button></div></td></tr>';
+  }).join('');
+  $('#body').innerHTML = '<div class="card"><div class="row" style="justify-content:space-between"><strong>الباقات</strong>' +
+    '<button class="primary" id="badd">+ باقة جديدة</button></div>' +
+    '<p class="hint">الباقة بتتكوّن من منتجات موجودة، والإجمالي بيتحسب من أسعار المنتجات نفسها. الباقة بتفضل مخفية لحد ما تظهرها.</p>' +
+    '<div style="overflow:auto"><table><thead><tr><th>الباقة</th><th>الحالة</th><th></th></tr></thead><tbody>' + (rows || '<tr><td colspan="3" class="hint">مفيش باقات</td></tr>') + '</tbody></table></div></div>';
+  $('#badd').onclick = function () { openBundle(null); };
+  Array.prototype.forEach.call(document.querySelectorAll('[data-bedit]'), function (b) {
+    b.onclick = function () { openBundle(bundles.filter(function (x) { return x.id == b.dataset.bedit; })[0]); };
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('[data-bhide]'), function (b) {
+    b.onclick = function () {
+      var x = bundles.filter(function (y) { return y.id == b.dataset.bhide; })[0];
+      api('/api/admin/bundles', { method: 'PUT', body: JSON.stringify(Object.assign({}, x, { hidden: !x.hidden })) })
+        .then(function () { return load(); }).then(function () { toast('تم'); });
+    };
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('[data-bdel]'), function (b) {
+    b.onclick = function () {
+      if (!confirm('حذف الباقة؟')) return;
+      api('/api/admin/bundles?id=' + b.dataset.bdel, { method: 'DELETE' }).then(function () { return load(); }).then(function () { toast('اتحذفت'); });
+    };
+  });
+}
+
+function opt(list, sel) {
+  return list.map(function (p) { return '<option value="' + esc(p.slug) + '"' + (p.slug === sel ? ' selected' : '') + '>' + esc(p.name) + (p.price === null ? ' (بدون سعر)' : ' — ' + p.price) + '</option>'; }).join('');
+}
+
+function openBundle(b) {
+  var m = $('#modal'), box = $('#mbox');
+  var v = b || { slug: '', name: '', cam_type: '5mp', cam_count: 4, camera_slug: '', recorder_slug: '', power_slug: '', cable_qty: 1, hdd_slug: '', hdd_qty: 1, bnc_qty: 0, dc_qty: 0, box_qty: 0, hidden: true, sort: bundles.length, note: '' };
+  box.innerHTML = '<h3 style="margin:0 0 6px">' + (b ? 'تعديل باقة' : 'باقة جديدة') + '</h3><div class="grid2">' +
+    '<div><label>اسم الباقة</label><input id="bn" value="' + esc(v.name) + '" /></div>' +
+    '<div><label>الرابط (slug)</label><input id="bs" value="' + esc(v.slug) + '" /></div>' +
+    '<div><label>نوع الكاميرا</label><select id="bt"><option value="2mp"' + (v.cam_type === '2mp' ? ' selected' : '') + '>2 ميجا</option><option value="5mp"' + (v.cam_type === '5mp' ? ' selected' : '') + '>5 ميجا عادية</option><option value="5mp-color"' + (v.cam_type === '5mp-color' ? ' selected' : '') + '>5 ميجا كلر</option></select></div>' +
+    '<div><label>عدد الكاميرات</label><input id="bc" type="number" value="' + v.cam_count + '" /></div>' +
+    '<div><label>الكاميرا</label><select id="bcam"><option value="">—</option>' + opt(products, v.camera_slug) + '</select></div>' +
+    '<div><label>المسجل</label><select id="brec"><option value="">—</option>' + opt(products, v.recorder_slug) + '</select></div>' +
+    '<div><label>الباور</label><select id="bpow"><option value="">—</option>' + opt(products, v.power_slug) + '</select></div>' +
+    '<div><label>الهارد</label><select id="bhd"><option value="">—</option>' + opt(products, v.hdd_slug) + '</select></div>' +
+    '<div><label>لفات السلك</label><input id="bcab" type="number" value="' + v.cable_qty + '" /></div>' +
+    '<div><label>عدد BNC</label><input id="bbnc" type="number" value="' + v.bnc_qty + '" /></div>' +
+    '<div><label>عدد DC</label><input id="bdc" type="number" value="' + v.dc_qty + '" /></div>' +
+    '<div><label>عدد البوكسات</label><input id="bbox" type="number" value="' + v.box_qty + '" /></div>' +
+    '<div><label>الترتيب</label><input id="bsort" type="number" value="' + v.sort + '" /></div></div>' +
+    '<label>ملاحظة</label><input id="bnote" value="' + esc(v.note) + '" />' +
+    '<div class="row" style="margin-top:10px"><label style="margin:0"><input type="checkbox" id="bhid" ' + (v.hidden ? 'checked' : '') + ' style="width:auto"> مخفية من المتجر</label></div>' +
+    '<div class="row" style="margin-top:16px;justify-content:flex-end"><button class="ghost" id="bx">إلغاء</button><button class="primary" id="bsave">حفظ</button></div>';
+  m.classList.add('on');
+  $('#bx').onclick = function () { m.classList.remove('on'); };
+  $('#bsave').onclick = function () {
+    var body = Object.assign({}, b || {}, {
+      name: $('#bn').value.trim(), slug: $('#bs').value.trim(), cam_type: $('#bt').value,
+      cam_count: Number($('#bc').value || 0), camera_slug: $('#bcam').value, recorder_slug: $('#brec').value,
+      power_slug: $('#bpow').value, hdd_slug: $('#bhd').value, hdd_qty: 1,
+      cable_qty: Number($('#bcab').value || 0), bnc_qty: Number($('#bbnc').value || 0),
+      dc_qty: Number($('#bdc').value || 0), box_qty: Number($('#bbox').value || 0),
+      sort: Number($('#bsort').value || 0), note: $('#bnote').value.trim(), hidden: $('#bhid').checked
+    });
+    if (!body.name || !body.slug || !body.camera_slug) { toast('الاسم والرابط والكاميرا مطلوبين'); return; }
+    var req = b ? api('/api/admin/bundles', { method: 'PUT', body: JSON.stringify(body) })
+                : api('/api/admin/bundles', { method: 'POST', body: JSON.stringify(body) });
+    req.then(function () { m.classList.remove('on'); return load(); }).then(function () { toast('تم الحفظ'); }).catch(function (e) { toast('خطأ: ' + e.message); });
+  };
+}
+
+function openEditor(p) {
+  var m = $('#modal'), box = $('#mbox');
+  var v = p || { name: '', slug: '', cat: cats[0] ? cats[0].id : 'cams', price: null, unit: '', desc: '', specs: [], img: '', imgNote: 'صورة توضيحية لحد ما تتبدل بصورة المنتج الحقيقي', stock: true, from: false, hidden: false, sort: products.length };
+  var opts = cats.map(function (c) { return '<option value="' + esc(c.id) + '"' + (c.id === v.cat ? ' selected' : '') + '>' + esc(c.name) + '</option>'; }).join('');
+  box.innerHTML = '<h3 style="margin:0 0 6px">' + (p ? 'تعديل منتج' : 'منتج جديد') + '</h3><div class="grid2">' +
+    '<div><label>اسم المنتج</label><input id="fn" value="' + esc(v.name) + '" /></div>' +
+    '<div><label>الرابط (slug)</label><input id="fs" value="' + esc(v.slug) + '" placeholder="analog-5mp-outdoor" /></div>' +
+    '<div><label>القسم</label><select id="fc">' + opts + '</select></div>' +
+    '<div><label>السعر (فاضي = السعر عند الطلب)</label><input id="fp" type="number" step="1" value="' + (v.price === null ? '' : v.price) + '" /></div>' +
+    '<div><label>الوحدة</label><input id="fu" value="' + esc(v.unit) + '" /></div>' +
+    '<div><label>الترتيب</label><input id="fo" type="number" value="' + v.sort + '" /></div></div>' +
+    '<label>الوصف</label><textarea id="fd" rows="3">' + esc(v.desc) + '</textarea>' +
+    '<label>المواصفات (سطر لكل مواصفة)</label><textarea id="fsp" rows="4">' + esc((v.specs || []).join('\n')) + '</textarea>' +
+    '<div class="row" style="margin-top:10px">' +
+    '<label style="margin:0"><input type="checkbox" id="ff" ' + (v.from ? 'checked' : '') + ' style="width:auto"> السعر "يبدأ من"</label>' +
+    '<label style="margin:0"><input type="checkbox" id="fst" ' + (v.stock ? 'checked' : '') + ' style="width:auto"> متوفر</label>' +
+    '<label style="margin:0"><input type="checkbox" id="fh" ' + (v.hidden ? 'checked' : '') + ' style="width:auto"> مخفي</label></div>' +
+    '<label>الصورة</label><div class="row"><img id="fimg" class="thumb" style="width:64px;height:64px" src="' + esc(v.img || '') + '" alt="">' +
+    '<input type="file" id="ffile" accept="image/*" style="max-width:260px" /><span class="hint" id="fup"></span></div>' +
+    '<label>ملاحظة الصورة</label><input id="fn2" value="' + esc(v.imgNote) + '" />' +
+    '<div class="row" style="margin-top:16px;justify-content:flex-end"><button class="ghost" id="fx">إلغاء</button><button class="primary" id="fsave">حفظ</button></div>';
+  m.classList.add('on');
+  var img = v.img || '';
+  $('#fx').onclick = function () { m.classList.remove('on'); };
+  $('#ffile').onchange = function (e) {
+    var f = e.target.files[0]; if (!f) return;
+    $('#fup').textContent = 'بيرفع...';
+    shrink(f).then(function (dataUrl) { return api('/api/admin/upload', { method: 'POST', body: JSON.stringify({ dataUrl: dataUrl }) }); })
+      .then(function (r) { img = r.url; $('#fimg').src = img; $('#fup').textContent = 'اترفعت'; })
+      .catch(function () { $('#fup').textContent = 'فشل الرفع'; });
+  };
+  $('#fsave').onclick = function () {
+    var body = Object.assign({}, p || {}, {
+      name: $('#fn').value.trim(), slug: $('#fs').value.trim(), cat: $('#fc').value,
+      price: $('#fp').value === '' ? null : Number($('#fp').value),
+      unit: $('#fu').value.trim(), sort: Number($('#fo').value || 0), desc: $('#fd').value.trim(),
+      specs: $('#fsp').value.split('\n').map(function (s) { return s.trim(); }).filter(Boolean),
+      from: $('#ff').checked, stock: $('#fst').checked, hidden: $('#fh').checked,
+      img: img, imgNote: $('#fn2').value.trim()
+    });
+    if (!body.name || !body.slug) { toast('الاسم والرابط مطلوبين'); return; }
+    var req = p ? api('/api/admin/products', { method: 'PUT', body: JSON.stringify(body) })
+                : api('/api/admin/products', { method: 'POST', body: JSON.stringify(body) });
+    req.then(function () { m.classList.remove('on'); return load(); }).then(function () { toast('تم الحفظ'); }).catch(function (e) { toast('خطأ: ' + e.message); });
+  };
+}
+
+function shrink(file) {
+  return new Promise(function (res, rej) {
+    var im = new Image();
+    im.onload = function () {
+      var max = 900, scale = Math.min(1, max / Math.max(im.width, im.height));
+      var c = document.createElement('canvas');
+      c.width = Math.round(im.width * scale); c.height = Math.round(im.height * scale);
+      c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+      res(c.toDataURL('image/jpeg', 0.82));
+    };
+    im.onerror = rej;
+    im.src = URL.createObjectURL(file);
+  });
+}
+
+function load() {
+  return Promise.all([api('/api/admin/products'), api('/api/admin/categories'), api('/api/admin/bundles')]).then(function (r) {
+    products = r[0].products || []; cats = r[1].categories || []; bundles = r[2].bundles || []; render();
+  });
+}
+
+if (token) load().catch(function () { token = ''; render(); }); else render();
+</script>
+</body>
+</html>
